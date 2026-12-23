@@ -19,6 +19,11 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class OrderServiceImpl implements OrderService {
     
+    @org.springframework.beans.factory.annotation.Value("${razorpay.key.secret}")
+    private String paymentSecret;
+    @org.springframework.beans.factory.annotation.Value("${razorpay.key.id}")
+    private String paymentKey;
+
     private final OrderEntityRepository orderEntityRepository; 
 
     @Override
@@ -104,13 +109,20 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public OrderResponse verifyPayment(PaymentVerificationRequest request) {
+        if (paymentKey.isBlank() || paymentSecret.isBlank()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "Payments disabled");
+        }
         OrderEntity existingOrder = orderEntityRepository.findByOrderId(request.getOrderId())
                 .orElseThrow(() -> new RuntimeException("Order not found"));
 
-        if (!verifyRazorpaySignature(request.getRazorpayOrderId(),
+        var stored = existingOrder.getPaymentDetails();
+        if (stored == null || stored.getStatus() != PaymentDetails.PaymentStatus.PENDING ||
+                stored.getRazorpayOrderId() == null || !stored.getRazorpayOrderId().equals(request.getRazorpayOrderId()) ||
+                !verifyRazorpaySignature(stored.getRazorpayOrderId(),
                 request.getRazorpayPaymentId(),
                 request.getRazorpaySignature())) {
-            throw new RuntimeException("Payment verification failed");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Payment verification failed");
         }
 
         PaymentDetails paymentDetails = existingOrder.getPaymentDetails();
@@ -143,6 +155,14 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private boolean verifyRazorpaySignature(String razorpayOrderId, String razorpayPaymentId, String razorpaySignature) {
-        return true;
+        if (razorpayPaymentId == null || razorpaySignature == null) return false;
+        try {
+            return com.razorpay.Utils.verifyPaymentSignature(new org.json.JSONObject()
+                    .put("razorpay_order_id", razorpayOrderId)
+                    .put("razorpay_payment_id", razorpayPaymentId)
+                    .put("razorpay_signature", razorpaySignature), paymentSecret);
+        } catch (com.razorpay.RazorpayException invalid) {
+            return false;
+        }
     }
 }

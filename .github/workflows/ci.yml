@@ -1,0 +1,41 @@
+name: Backend
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: erp_test
+          POSTGRES_USER: erp_test
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U erp_test -d erp_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DB_URL: jdbc:postgresql://localhost:5432/erp_test
+      DB_USERNAME: erp_test
+      DB_PASSWORD: ci-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client-16
+      - name: Test and package
+        run: |
+          export JWT_SECRET="$(openssl rand -base64 48)"
+          mvn -B -ntp clean verify -Dretail.nativeBackup=true -Dretail.disposableDatabase=true -Dsurefire.runOrder=alphabetical
+      - run: docker build -t erp-backend:ci .
+      - name: Check the running container
+        run: |
+          export JWT_SECRET="$(openssl rand -base64 48)"
+          docker run -d --name erp --network host -e PORT=18089 -e DB_URL -e DB_USERNAME -e DB_PASSWORD -e JWT_SECRET erp-backend:ci
+          curl -fsS --retry 20 --retry-delay 3 --retry-connrefused http://localhost:18089/api/v1.0/health | grep -F '"status":"UP"'

@@ -36,7 +36,7 @@ public class JwtRequestFilter extends OncePerRequestFilter {
             try {
                 email = jwtUtil.extractUsername(jwt);
             } catch (io.jsonwebtoken.JwtException | IllegalArgumentException invalid) {
-                response.sendError(401, "Invalid or expired session");
+                response.setStatus(401);
                 return;
             }
         }

@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: erp_test
+      POSTGRES_DB: erp_test
+      POSTGRES_PASSWORD: ${TEST_DB_PASSWORD:?provide a temporary password}
+    ports:
+      - "127.0.0.1:55438:5432"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U erp_test -d erp_test"]
+      interval: 3s
+      timeout: 3s
+      retries: 20

@@ -4,5 +4,17 @@ target/
 *.log
 .env
 .env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.dump
+*.backup
+*.sql.gz
+retail-erp-backups/
+logs/
+dist/
+node_modules/
 uploads/
 backups/

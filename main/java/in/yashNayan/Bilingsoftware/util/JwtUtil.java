@@ -18,6 +18,16 @@ public class JwtUtil {
     @Value("${jwt.secret.key}")
     private String SECRET_KEY;
 
+    @jakarta.annotation.PostConstruct
+    void checkSecret() {
+        try {
+            if (java.util.Base64.getDecoder().decode(SECRET_KEY).length >= 32) return;
+        } catch (IllegalArgumentException ignored) {
+            // Never include configuration values in startup errors.
+        }
+        throw new IllegalStateException("Set JWT_SECRET to Base64 of at least 32 random bytes");
+    }
+
     public String generateToken(UserDetails userDetails) {
         Map<String, Object> claims = new HashMap<>();
         return createToken(claims, userDetails.getUsername());

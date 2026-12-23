@@ -31,7 +31,7 @@ public class RazorpayServiceImpl implements RazorpayService {
         }
         RazorpayClient razorpayClient = new RazorpayClient(razorpayKeyId, razorpayKeySecret);
         JSONObject orderRequest = new JSONObject();
-        orderRequest.put("amount", amount * 100);
+        orderRequest.put("amount", java.math.BigDecimal.valueOf(amount).movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).intValueExact());
         orderRequest.put("currency", currency);
         orderRequest.put("receipt", "order_rcptid_"+System.currentTimeMillis());
         orderRequest.put("payment_capture", 1);
